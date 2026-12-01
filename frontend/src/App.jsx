@@ -46,12 +46,17 @@ function AuthScreen({ onLogin }) {
         setNotice("Account created. Log in with your new credentials.");
         setMode("login");
         setPassword("");
+      } else if (mode === "admin") {
+        const data = await api("/api/auth/admin/login", {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        });
+        onLogin(data.user);
       } else {
         const data = await api("/api/auth/login", {
           method: "POST",
           body: JSON.stringify({ email, password }),
         });
-
         onLogin(data.user);
       }
     } catch (err) {
@@ -102,22 +107,17 @@ function AuthScreen({ onLogin }) {
           <button
             type="button"
             className={mode === "register" ? "tab active" : "tab"}
-            onClick={() => {
-              setMode("register");
-              setError("");
-              setNotice("");
-            }}
-          >
-            Create account
-          </button>
+            onClick={() => { setMode("register"); setError(""); setNotice(""); }}
+          >Create account</button>
         </div>
+        <button type="button" className={mode === "admin" ? "admin-mode active" : "admin-mode"}
+          onClick={() => { setMode(mode === "admin" ? "login" : "admin"); setError(""); setNotice(""); }}>
+          {mode === "admin" ? "← Back to user login" : "🔐 Login as administrator"}
+        </button>
 
-        <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
-
+        <h2>{mode === "admin" ? "Administrator login" : mode === "login" ? "Welcome back" : "Create your account"}</h2>
         <p className="muted">
-          {mode === "login"
-            ? "Enter your details to continue."
-            : "It takes a moment to get started."}
+          {mode === "admin" ? "Sign in with your administrator credentials." : mode === "login" ? "Enter your details to continue." : "It takes a moment to get started."}
         </p>
 
         <form className="form" onSubmit={submit}>
@@ -152,9 +152,7 @@ function AuthScreen({ onLogin }) {
             Password
             <input
               type="password"
-              autoComplete={
-                mode === "login" ? "current-password" : "new-password"
-              }
+              autoComplete={mode === "register" ? "new-password" : "current-password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               minLength="8"
@@ -179,16 +177,51 @@ function AuthScreen({ onLogin }) {
           <button className="primary wide" type="submit" disabled={busy}>
             {busy
               ? "Please wait…"
-              : mode === "login"
-                ? "Log in →"
-                : "Create account →"}
+              : mode === "admin" ? "Admin log in →" : mode === "login" ? "Log in →" : "Create account →"}
           </button>
         </form>
 
-        <p className="footnote">Your password is hashed before it is stored.</p>
+        <p className="footnote">{mode === "admin" ? "Administrator access is restricted." : "Your password is hashed before it is stored."}</p>
       </section>
     </main>
   );
+}
+
+function AdminDashboard({ user, onLogout }) {
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    try { const data = await api("/api/admin/leaderboard"); setLeaderboard(data.leaderboard || []); }
+    catch (err) { setError(err.message); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  async function logout() {
+    await api("/api/auth/logout", { method: "POST", body: JSON.stringify({}) });
+    onLogout();
+  }
+  const totalAttempts = leaderboard.reduce((sum, row) => sum + row.attempts, 0);
+  return <main className="quiz-page admin-page">
+    <nav className="topbar"><a className="brand" href="/">🍌 Banana Quiz</a>
+      <div className="user-menu"><span className="username">Administrator</span><button className="ghost" onClick={logout}>Log out</button></div>
+    </nav>
+    <section className="admin-heading"><p className="eyebrow">ADMINISTRATION</p><h1>Leaderboard</h1>
+      <p className="muted">Registered players and their quiz performance.</p></section>
+    <section className="admin-stats">
+      <article><span>Registered users</span><strong>{leaderboard.length}</strong></article>
+      <article><span>Completed quizzes</span><strong>{totalAttempts}</strong></article>
+      <article><span>Top score</span><strong>{leaderboard.length ? Math.max(...leaderboard.map(row => row.bestScore)) : 0}<small> / 100</small></strong></article>
+    </section>
+    <section className="leaderboard-card"><div className="leaderboard-title"><div><h2>Player rankings</h2><p className="muted">Ranked by each player's highest score</p></div><button className="ghost" onClick={load} disabled={loading}>↻ Refresh</button></div>
+      {error && <p className="message error">{error}</p>}
+      {loading ? <p className="muted">Loading leaderboard…</p> : leaderboard.length === 0 ? <p className="muted">No registered users yet.</p> :
+      <div className="table-scroll"><table className="leaderboard-table"><thead><tr><th>Rank</th><th>Player</th><th>Email</th><th>Best score</th><th>Attempts</th><th>Latest score</th></tr></thead>
+      <tbody>{leaderboard.map((row, index) => <tr key={row.email}><td><span className="rank">{index + 1}</span></td><td><strong>{row.username}</strong></td><td>{row.email}</td><td><strong>{row.bestScore} / 100</strong></td><td>{row.attempts}</td><td>{row.latestScore} / 100</td></tr>)}</tbody></table></div>}
+    </section>
+    <footer className="footer">Banana Quiz Challenge · Admin dashboard</footer>
+  </main>;
 }
 
 function DifficultyScreen({ user, onSelect, onLogout }) {
@@ -719,6 +752,10 @@ export default function App() {
 
   if (!user) {
     return <AuthScreen onLogin={setUser} />;
+  }
+
+  if (user.role === "admin") {
+    return <AdminDashboard user={user} onLogout={() => setUser(null)} />;
   }
 
   if (!difficulty) {

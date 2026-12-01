@@ -2,6 +2,7 @@ import express from "express";
 import { randomUUID } from "node:crypto";
 import { getQuestionWithFallback } from "../services/bananaService.js";
 import { quizEvents } from "../services/quizEvents.js";
+import { saveQuizResult } from "../storage/leaderboardStore.js";
 
 const router = express.Router();
 
@@ -54,7 +55,7 @@ function hasTimedOut(quiz) {
   return Date.now() >= quiz.deadlineAt;
 }
 
-function timeoutQuizQuestion(quiz) {
+async function timeoutQuizQuestion(quiz) {
   quiz.answered = true;
   quiz.timedOut = true;
   quiz.completed = quiz.questionNumber === TOTAL;
@@ -72,6 +73,7 @@ function timeoutQuizQuestion(quiz) {
       quizId: quiz.id,
       score: quiz.score,
     });
+    await saveQuizResult({ quizId: quiz.id, userId: quiz.userId, score: quiz.score, difficulty: quiz.difficulty, completedAt: new Date().toISOString() });
   }
 }
 
@@ -126,7 +128,7 @@ router.post("/start", async (req, res) => {
   return res.status(201).json(safeQuestion(quiz));
 });
 
-router.post("/answer", (req, res) => {
+router.post("/answer", async (req, res) => {
   const quiz = getOwnedQuiz(req, res);
 
   if (!quiz) return;
@@ -146,7 +148,7 @@ router.post("/answer", (req, res) => {
   // The server timestamp is authoritative.
   // Changing the browser timer cannot extend the quiz.
   if (hasTimedOut(quiz)) {
-    timeoutQuizQuestion(quiz);
+    await timeoutQuizQuestion(quiz);
 
     return res.status(408).json({
       timedOut: true,
@@ -195,6 +197,7 @@ router.post("/answer", (req, res) => {
       quizId: quiz.id,
       score: quiz.score,
     });
+    await saveQuizResult({ quizId: quiz.id, userId: quiz.userId, score: quiz.score, difficulty: quiz.difficulty, completedAt: new Date().toISOString() });
   }
 
   return res.json({
@@ -210,7 +213,7 @@ router.post("/answer", (req, res) => {
   });
 });
 
-router.post("/timeout", (req, res) => {
+router.post("/timeout", async (req, res) => {
   const quiz = getOwnedQuiz(req, res);
 
   if (!quiz) return;
@@ -233,7 +236,7 @@ router.post("/timeout", (req, res) => {
     });
   }
 
-  timeoutQuizQuestion(quiz);
+  await timeoutQuizQuestion(quiz);
 
   return res.json({
     timedOut: true,

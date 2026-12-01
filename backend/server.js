@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 import authRoutes from "./routes/authRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
 import { requireAuth } from "./middleware/requireAuth.js";
+import { requireAdmin } from "./middleware/requireAdmin.js";
+import { getUsers } from "./storage/userStore.js";
+import { getLeaderboard } from "./storage/leaderboardStore.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -34,6 +37,13 @@ app.use(session({
 app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
 app.use("/api/auth", authRoutes);
 app.use("/api/quiz", requireAuth, quizRoutes);
+app.get("/api/admin/leaderboard", requireAdmin, async (_req, res, next) => {
+  try {
+    const users = await getUsers();
+    const leaderboard = await getLeaderboard(users);
+    res.json({ leaderboard });
+  } catch (error) { next(error); }
+});
 
 const dist = path.resolve(here, "../frontend/dist");
 if (existsSync(dist)) {

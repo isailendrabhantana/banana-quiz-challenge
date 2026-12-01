@@ -43,3 +43,16 @@ For simplicity and portability, user records are stored in `backend/data/users.j
 4. Authentication/session: demonstrate register, login, page refresh session restoration, protected quiz endpoints, and logout.
 5. Test validation, duplicate email, invalid login, duplicate answer, next-question guard, API fallback, and unauthenticated access.
 6. Record your own presentation and voice; acknowledge AI assistance according to your module rules.
+
+## Administrator dashboard
+
+The login screen includes a separate **Login as administrator** option. Configure the administrator account in the backend environment (do not commit a real `.env` file):
+
+```env
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=use-a-long-unique-password
+```
+
+Restart the backend after setting these values. The admin session can open `GET /api/admin/leaderboard`; ordinary user sessions are denied. The dashboard lists registered accounts, completed quiz attempts, best score and latest score. Completed quiz results are stored in `backend/data/quizResults.json` and are created automatically, so this file should be kept with the application's data backups.
+
+For a public production deployment, replace the simple environment-password comparison with a managed identity provider or a securely stored password hash, and add login rate limiting.

@@ -4,6 +4,7 @@ import FileStoreFactory from "session-file-store";
 import { mkdirSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadEnvFile } from "node:process";
 import authRoutes from "./routes/authRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
 import { requireAuth } from "./middleware/requireAuth.js";
@@ -12,6 +13,12 @@ import { getUsers } from "./storage/userStore.js";
 import { getLeaderboard } from "./storage/leaderboardStore.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+// Load the project-root .env (next to the root package.json). Also accept
+// backend/.env for users who keep backend configuration inside that folder.
+// Existing shell/deployment environment variables take precedence.
+for (const envPath of [path.resolve(here, "../.env"), path.join(here, ".env")]) {
+  if (existsSync(envPath)) loadEnvFile(envPath);
+}
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
 const FileStore = FileStoreFactory(session);
@@ -60,4 +67,9 @@ app.use((err, _req, res, _next) => {
 app.listen(PORT, () => {
   console.log(`Backend ready: http://localhost:${PORT}`);
   if (!process.env.SESSION_SECRET) console.warn("Using development session secret.");
+  if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
+    console.warn("Admin login is not configured. Add ADMIN_EMAIL and ADMIN_PASSWORD to the project-root .env file and restart the backend.");
+  } else {
+    console.log("Administrator login is configured.");
+  }
 });

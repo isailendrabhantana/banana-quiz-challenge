@@ -46,13 +46,20 @@ For simplicity and portability, user records are stored in `backend/data/users.j
 
 ## Administrator dashboard
 
-The login screen includes a separate **Login as administrator** option. Configure the administrator account in the backend environment (do not commit a real `.env` file):
+The login screen includes a separate **Login as administrator** option. The backend loads environment variables from either the project-root `.env` file (next to this `README.md` and the root `package.json`) or `backend/.env`. Start with `.env.example`: copy it to `.env`, then replace the example admin credentials with your own values. Do not commit the real `.env` file. For example, in PowerShell from the project folder:
 
-```env
-ADMIN_EMAIL=admin@example.com
-ADMIN_PASSWORD=use-a-long-unique-password
+```powershell
+Copy-Item .env.example .env
 ```
 
-Restart the backend after setting these values. The admin session can open `GET /api/admin/leaderboard`; ordinary user sessions are denied. The dashboard lists registered accounts, completed quiz attempts, best score and latest score. Completed quiz results are stored in `backend/data/quizResults.json` and are created automatically, so this file should be kept with the application's data backups.
+Open `.env` and set real values:
+
+```env
+ADMIN_EMAIL=your-admin-email@example.com
+ADMIN_PASSWORD=your-strong-unique-password
+SESSION_SECRET=your-long-random-session-secret
+```
+
+Save the file and completely restart the backend (`Ctrl+C`, then `npm run dev` again). The backend prints whether administrator login is configured when it starts. The admin session can open `GET /api/admin/leaderboard`; ordinary user sessions are denied. The dashboard lists registered accounts, completed quiz attempts, best score and latest score. Completed quiz results are stored in `backend/data/quizResults.json` and are created automatically, so this file should be kept with the application's data backups.
 
 For a public production deployment, replace the simple environment-password comparison with a managed identity provider or a securely stored password hash, and add login rate limiting.
